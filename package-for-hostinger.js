@@ -207,36 +207,27 @@ fs.writeFileSync(path.join(apiRoomsDir, 'index.php'), phpRoomsScript, 'utf8');
 console.log('✓ PHP handler untuk /api/rooms dibuat');
 
 // 5. Buat .htaccess Apache / LiteSpeed untuk Hostinger
-const htaccessContent = `<IfModule mod_rewrite.c>
+const htaccessContent = `Options -Indexes
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
-
-  # Pastikan membaca index.html dan index.php secara default
-  DirectoryIndex index.html index.php
 
   # API routes redirection to index.php
   RewriteRule ^api/inventory/?$ api/inventory/index.php [QSA,L]
   RewriteRule ^api/rooms/?$ api/rooms/index.php [QSA,L]
 
-  # Existing files and dirs
+  # Existing files and dirs (melayani index.html, /qr/, /a/[kode]/, /_next/, dsb.)
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # Clean URL for /qr
-  RewriteCond %{DOCUMENT_ROOT}/qr/index.html -f
+  # Clean URL fallback untuk /qr
   RewriteRule ^qr/?$ qr/index.html [L]
-  RewriteCond %{DOCUMENT_ROOT}/qr.html -f
-  RewriteRule ^qr/?$ qr.html [L]
 
-  # Clean URL for /a/[kode] (Mencegah error 403 Forbidden pada scan QR)
-  RewriteCond %{DOCUMENT_ROOT}/a/$1/index.html -f
-  RewriteRule ^a/([^/]+)/?$ a/$1/index.html [L]
-  RewriteCond %{DOCUMENT_ROOT}/a/$1.html -f
-  RewriteRule ^a/([^/]+)/?$ a/$1.html [L]
-
-  # Fallback for dynamic query or client routes
-  RewriteRule ^a/([^/]+)/?$ a/[kode]/index.html [L]
+  # Fallback untuk route dinamis ke index.html
+  RewriteRule ^a/([^/]+)/?$ index.html [L]
   RewriteRule ^ index.html [L]
 </IfModule>
 `;
@@ -244,16 +235,19 @@ const htaccessContent = `<IfModule mod_rewrite.c>
 fs.writeFileSync(path.join(outDir, '.htaccess'), htaccessContent, 'utf8');
 console.log('✓ .htaccess Hostinger dibuat');
 
-// 6. Buat file index placeholder instruksi
+// 6. Buat file arsip ZIP untuk Hostinger dengan tar (100% Linux/POSIX forward-slash)
 console.log('✓ Mempersiapkan arsip ZIP Hostinger...');
 const zipName = 'inventaris-alaqsyar-hostinger.zip';
 const zipPath = path.join(rootDir, zipName);
 const downloadsZipPath = path.join('C:\\Users\\ariel\\Downloads', zipName);
 
 try {
-  // Menggunakan PowerShell Compress-Archive dengan $ProgressPreference SilentlyContinue
-  execSync(`powershell -Command "$ProgressPreference = 'SilentlyContinue'; Compress-Archive -Path '${outDir}\\*', '${outDir}\\.htaccess' -DestinationPath '${zipPath}' -Force"`, { stdio: 'inherit' });
-  console.log('✓ ZIP berhasil dibuat di: ' + zipPath);
+  // Hapus zip lama jika ada
+  if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
+  
+  // Menggunakan bsdtar bawaan Windows untuk membuat ZIP dengan path format Linux/POSIX (garis miring /)
+  execSync(`tar -a -c -f "${zipPath}" -C "${outDir}" .`, { stdio: 'inherit' });
+  console.log('✓ ZIP berhasil dibuat dengan format POSIX di: ' + zipPath);
   
   // Salin juga ke Downloads agar user sangat mudah menemukan
   if (fs.existsSync(zipPath)) {
