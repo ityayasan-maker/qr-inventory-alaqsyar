@@ -270,7 +270,7 @@ DirectoryIndex index.html index.php
 fs.writeFileSync(path.join(outDir, '.htaccess'), htaccessContent, 'utf8');
 console.log('✓ .htaccess Hostinger dibuat');
 
-// 6. Buat file arsip ZIP untuk Hostinger dengan tar (100% Linux/POSIX forward-slash)
+// 6. Buat file arsip ZIP untuk Hostinger dengan Python zipfile (100% kompatibel Windows Explorer & Linux Hostinger)
 console.log('✓ Mempersiapkan arsip ZIP Hostinger...');
 const zipName = 'inventaris-alaqsyar-hostinger.zip';
 const zipPath = path.join(rootDir, zipName);
@@ -280,9 +280,19 @@ try {
   // Hapus zip lama jika ada
   if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
   
-  // Menggunakan bsdtar bawaan Windows untuk membuat ZIP dengan path format Linux/POSIX (garis miring /)
-  execSync(`tar -a -c -f "${zipPath}" -C "${outDir}" .`, { stdio: 'inherit' });
-  console.log('✓ ZIP berhasil dibuat dengan format POSIX di: ' + zipPath);
+  // Menggunakan python zipfile agar path file bersih tanpa prefix './' dan menggunakan forward-slash '/'
+  const pyScript = `import os, zipfile, sys
+out_dir = sys.argv[1]
+zip_path = sys.argv[2]
+with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+    for root, dirs, files in os.walk(out_dir):
+        for f in files:
+            full_path = os.path.join(root, f)
+            rel_path = os.path.relpath(full_path, out_dir).replace('\\\\\\\\', '/')
+            zf.write(full_path, rel_path)
+`;
+  execSync(`python -c "${pyScript.replace(/\n/g, ' ')}" "${outDir}" "${zipPath}"`, { stdio: 'inherit' });
+  console.log('✓ ZIP berhasil dibuat (format standar kompatibel) di: ' + zipPath);
   
   // Salin juga ke Downloads agar user sangat mudah menemukan
   try {
