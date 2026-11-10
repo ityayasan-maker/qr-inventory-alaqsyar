@@ -84,7 +84,7 @@ if (fs.existsSync(sourceJson)) {
 const phpInventoryScript = `<?php
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
 if (\$_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -95,16 +95,18 @@ if (\$_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 \$dataFile = __DIR__ . '/inventory.json';
 
 if (!file_exists(\$dataFile)) {
-    file_put_contents(\$dataFile, json_encode([]));
+    @file_put_contents(\$dataFile, json_encode([]));
 }
 
-if (\$_SERVER['REQUEST_METHOD'] === 'GET') {
-    \$content = file_get_contents(\$dataFile);
+\$method = \$_SERVER['REQUEST_METHOD'];
+
+if (\$method === 'GET') {
+    \$content = file_exists(\$dataFile) ? file_get_contents(\$dataFile) : '[]';
     echo \$content ? \$content : '[]';
     exit;
 }
 
-if (\$_SERVER['REQUEST_METHOD'] === 'POST') {
+if (\$method === 'POST' || \$method === 'PUT') {
     \$raw = file_get_contents('php://input');
     \$newItem = json_decode(\$raw, true);
 
@@ -114,28 +116,61 @@ if (\$_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    \$content = file_get_contents(\$dataFile);
+    \$content = file_exists(\$dataFile) ? file_get_contents(\$dataFile) : '[]';
     \$items = json_decode(\$content, true);
     if (!is_array(\$items)) {
         \$items = [];
     }
 
     \$idxFound = -1;
+    \$targetKode = strtoupper(trim(\$newItem['kode']));
     foreach (\$items as \$idx => \$item) {
-        if (isset(\$item['kode']) && \$item['kode'] === \$newItem['kode']) {
+        if (isset(\$item['kode']) && strtoupper(trim(\$item['kode'])) === \$targetKode) {
             \$idxFound = \$idx;
             break;
         }
     }
 
     if (\$idxFound >= 0) {
-        \$items[\$idxFound] = \$newItem;
+        \$items[\$idxFound] = array_merge(\$items[\$idxFound], \$newItem);
     } else {
-        \$items[] = \$newItem;
+        array_unshift(\$items, \$newItem);
     }
 
-    file_put_contents(\$dataFile, json_encode(\$items, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    @file_put_contents(\$dataFile, json_encode(\$items, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
     echo json_encode(['success' => true, 'item' => \$newItem]);
+    exit;
+}
+
+if (\$method === 'DELETE') {
+    \$kode = isset(\$_GET['kode']) ? trim(\$_GET['kode']) : '';
+    if (!\$kode) {
+        \$raw = file_get_contents('php://input');
+        \$body = json_decode(\$raw, true);
+        if (isset(\$body['kode'])) {
+            \$kode = trim(\$body['kode']);
+        }
+    }
+
+    if (!\$kode) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Kode wajib disertakan']);
+        exit;
+    }
+
+    \$content = file_exists(\$dataFile) ? file_get_contents(\$dataFile) : '[]';
+    \$items = json_decode(\$content, true);
+    if (!is_array(\$items)) {
+        \$items = [];
+    }
+
+    \$targetKode = strtoupper(\$kode);
+    \$newItems = array_values(array_filter(\$items, function(\$i) use (\$targetKode) {
+        return !isset(\$i['kode']) || strtoupper(trim(\$i['kode'])) !== \$targetKode;
+    }));
+
+    @file_put_contents(\$dataFile, json_encode(\$newItems, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    echo json_encode(['success' => true, 'deleted' => \$kode]);
     exit;
 }
 ?>`;
@@ -250,9 +285,13 @@ try {
   console.log('✓ ZIP berhasil dibuat dengan format POSIX di: ' + zipPath);
   
   // Salin juga ke Downloads agar user sangat mudah menemukan
-  if (fs.existsSync(zipPath)) {
-    fs.copyFileSync(zipPath, downloadsZipPath);
-    console.log('✓ ZIP juga disalin ke folder Downloads Anda: ' + downloadsZipPath);
+  try {
+    if (fs.existsSync(zipPath)) {
+      fs.copyFileSync(zipPath, downloadsZipPath);
+      console.log('✓ ZIP juga disalin ke folder Downloads Anda: ' + downloadsZipPath);
+    }
+  } catch (errCopy) {
+    console.log('ℹ Salin ke Downloads memerlukan akses shell tersendiri.');
   }
 } catch (e) {
   console.error('Gagal membuat ZIP otomatis:', e);

@@ -290,11 +290,14 @@ export function InventoryDashboard() {
 
   // CRUD Operations
   const handleSaveItem = async (itemToSave: InventoryItem) => {
-    const isEdit = items.some((i) => i.kode === itemToSave.kode)
+    const origKode = editingItem?.kode || itemToSave.kode
+    const isEdit = Boolean(editingItem) || items.some((i) => i.kode.toUpperCase() === origKode.toUpperCase())
     let updatedList: InventoryItem[]
 
     if (isEdit) {
-      updatedList = items.map((i) => (i.kode === itemToSave.kode ? itemToSave : i))
+      updatedList = items.map((i) =>
+        i.kode.toUpperCase() === origKode.toUpperCase() ? itemToSave : i
+      )
     } else {
       updatedList = [itemToSave, ...items]
     }
@@ -303,8 +306,9 @@ export function InventoryDashboard() {
     saveStoredInventory(updatedList)
 
     try {
+      // POST didukung secara universal oleh Next.js API dan PHP di Hostinger (menangani create & update)
       await fetch("/api/inventory", {
-        method: isEdit ? "PUT" : "POST",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(itemToSave),
       })
@@ -316,7 +320,7 @@ export function InventoryDashboard() {
   }
 
   const handleDeleteItem = async (itemToDelete: InventoryItem) => {
-    const updatedList = items.filter((i) => i.kode !== itemToDelete.kode)
+    const updatedList = items.filter((i) => i.kode.toUpperCase() !== itemToDelete.kode.toUpperCase())
     setItems(updatedList)
     saveStoredInventory(updatedList)
 

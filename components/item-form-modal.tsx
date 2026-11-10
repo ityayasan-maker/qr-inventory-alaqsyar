@@ -157,9 +157,21 @@ export function ItemFormModal({
     if (initialData) {
       const detectedType = getItemType(initialData)
       setItemType(detectedType)
+
+      // Normalisasi kondisi agar dropdown <select> ("Baik", "Rusak Ringan", "Rusak Berat") selalu cocok
+      const rawKondisi = initialData.kondisi || ""
+      const st = kondisiStatus(rawKondisi)
+      const normalizedKondisi =
+        st === "mati"
+          ? "Rusak Berat"
+          : st === "bermasalah"
+          ? "Rusak Ringan"
+          : "Baik"
+
       setFormData({
         ...initialData,
         type: detectedType,
+        kondisi: normalizedKondisi,
         repairLogs: initialData.repairLogs || [],
       })
     } else {
@@ -531,9 +543,15 @@ export function ItemFormModal({
                 Kondisi Barang *
               </label>
               <select
-                value={formData.kondisi}
+                value={
+                  formData.kondisi === "Rusak Berat" || kondisiStatus(formData.kondisi) === "mati"
+                    ? "Rusak Berat"
+                    : formData.kondisi === "Rusak Ringan" || kondisiStatus(formData.kondisi) === "bermasalah"
+                    ? "Rusak Ringan"
+                    : "Baik"
+                }
                 onChange={(e) => setFormData({ ...formData, kondisi: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-purple-500"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-purple-500 font-medium"
                 required
               >
                 <option value="Baik">Baik</option>
