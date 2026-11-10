@@ -270,17 +270,17 @@ DirectoryIndex index.html index.php
 fs.writeFileSync(path.join(outDir, '.htaccess'), htaccessContent, 'utf8');
 console.log('✓ .htaccess Hostinger dibuat');
 
-// 6. Buat file arsip ZIP untuk Hostinger dengan Python zipfile (100% kompatibel Windows Explorer & Linux Hostinger)
+// 6. Buat file arsip ZIP untuk Hostinger dengan Python zipfile (dibungkus folder 'inventaris/')
 console.log('✓ Mempersiapkan arsip ZIP Hostinger...');
-const zipName = 'inventaris-alaqsyar-hostinger.zip';
+const zipName = 'inventaris.zip';
 const zipPath = path.join(rootDir, zipName);
 const downloadsZipPath = path.join('C:\\Users\\ariel\\Downloads', zipName);
+const legacyZipPath = path.join('C:\\Users\\ariel\\Downloads', 'inventaris-alaqsyar-hostinger.zip');
 
 try {
-  // Hapus zip lama jika ada
   if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
   
-  // Menggunakan python zipfile agar path file bersih tanpa prefix './' dan menggunakan forward-slash '/'
+  // Menggunakan python zipfile agar path file rapi di dalam folder 'inventaris/'
   const pyScript = `import os, zipfile, sys
 out_dir = sys.argv[1]
 zip_path = sys.argv[2]
@@ -289,15 +289,16 @@ with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
         for f in files:
             full_path = os.path.join(root, f)
             rel_path = os.path.relpath(full_path, out_dir).replace('\\\\\\\\', '/')
-            zf.write(full_path, rel_path)
+            archive_path = 'inventaris/' + rel_path
+            zf.write(full_path, archive_path)
 `;
   execSync(`python -c "${pyScript.replace(/\n/g, ' ')}" "${outDir}" "${zipPath}"`, { stdio: 'inherit' });
-  console.log('✓ ZIP berhasil dibuat (format standar kompatibel) di: ' + zipPath);
+  console.log('✓ ZIP berhasil dibuat (format inventaris/ auto-replace) di: ' + zipPath);
   
-  // Salin juga ke Downloads agar user sangat mudah menemukan
   try {
     if (fs.existsSync(zipPath)) {
       fs.copyFileSync(zipPath, downloadsZipPath);
+      fs.copyFileSync(zipPath, legacyZipPath);
       console.log('✓ ZIP juga disalin ke folder Downloads Anda: ' + downloadsZipPath);
     }
   } catch (errCopy) {
