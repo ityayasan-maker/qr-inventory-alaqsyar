@@ -103,18 +103,38 @@ export function InventoryDashboard() {
   useEffect(() => {
     loadAllMaster()
 
-    // Live sync from server API so items added on other devices appear automatically
+    // 2-Way Live Sync: Sinkronkan data server & unggah barang lokal (mis. monitor baru di laptop) agar HP bisa membacanya
     fetch("/api/inventory")
       .then((res) => (res.ok ? res.json() : null))
-      .then((serverList: InventoryItem[] | null) => {
-        if (Array.isArray(serverList) && serverList.length > 0) {
-          const localList = getStoredInventory()
-          const map = new Map<string, InventoryItem>()
-          localList.forEach((item) => map.set(item.kode, item))
-          serverList.forEach((item) => map.set(item.kode, item))
-          const merged = Array.from(map.values())
-          setItems(merged)
-          saveStoredInventory(merged)
+      .then(async (serverList: InventoryItem[] | null) => {
+        if (!Array.isArray(serverList)) return
+
+        const localList = getStoredInventory()
+        const serverMap = new Map<string, InventoryItem>()
+        serverList.forEach((item) => serverMap.set(item.kode.toUpperCase(), item))
+
+        // Cek barang di laptop yang belum tersimpan di server
+        const missingOnServer = localList.filter((item) => !serverMap.has(item.kode.toUpperCase()))
+
+        // Merge: gabungkan server + local
+        const map = new Map<string, InventoryItem>()
+        serverList.forEach((item) => map.set(item.kode.toUpperCase(), item))
+        localList.forEach((item) => map.set(item.kode.toUpperCase(), item))
+        const merged = Array.from(map.values())
+        setItems(merged)
+        saveStoredInventory(merged)
+
+        // Otomatis unggah barang lokal baru ke server agar langsung bisa di-scan dari HP
+        if (missingOnServer.length > 0) {
+          try {
+            await fetch("/api/inventory", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(missingOnServer),
+            })
+          } catch (e) {
+            console.warn("Gagal auto-sync batch ke server:", e)
+          }
         }
       })
       .catch(() => {})

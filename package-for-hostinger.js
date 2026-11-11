@@ -108,9 +108,9 @@ if (\$method === 'GET') {
 
 if (\$method === 'POST' || \$method === 'PUT') {
     \$raw = file_get_contents('php://input');
-    \$newItem = json_decode(\$raw, true);
+    \$payload = json_decode(\$raw, true);
 
-    if (!\$newItem || !isset(\$newItem['kode'])) {
+    if (!\$payload) {
         http_response_code(400);
         echo json_encode(['error' => 'Data tidak valid']);
         exit;
@@ -120,6 +120,38 @@ if (\$method === 'POST' || \$method === 'PUT') {
     \$items = json_decode(\$content, true);
     if (!is_array(\$items)) {
         \$items = [];
+    }
+
+    // Jika payload berupa array banyak barang (Batch Sync)
+    if (isset(\$payload[0]) && is_array(\$payload[0])) {
+        \$map = [];
+        foreach (\$items as \$it) {
+            if (isset(\$it['kode'])) {
+                \$map[strtoupper(trim(\$it['kode']))] = \$it;
+            }
+        }
+        foreach (\$payload as \$newIt) {
+            if (isset(\$newIt['kode'])) {
+                \$k = strtoupper(trim(\$newIt['kode']));
+                if (isset(\$map[\$k])) {
+                    \$map[\$k] = array_merge(\$map[\$k], \$newIt);
+                } else {
+                    \$map[\$k] = \$newIt;
+                }
+            }
+        }
+        \$items = array_values(\$map);
+        @file_put_contents(\$dataFile, json_encode(\$items, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        echo json_encode(['success' => true, 'batch' => true, 'count' => count(\$payload), 'total' => count(\$items)]);
+        exit;
+    }
+
+    // Single item
+    \$newItem = \$payload;
+    if (!isset(\$newItem['kode'])) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Kode aset wajib diisi']);
+        exit;
     }
 
     \$idxFound = -1;

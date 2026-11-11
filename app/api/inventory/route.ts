@@ -50,11 +50,28 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const newItem: InventoryItem = await request.json()
+    const payload = await request.json()
+    const current = getMemoryStore()
+
+    // Dukungan Batch Upload / Sync banyak item sekaligus
+    if (Array.isArray(payload)) {
+      const map = new Map<string, InventoryItem>()
+      current.forEach((item) => map.set(item.kode.toUpperCase(), item))
+      payload.forEach((item: InventoryItem) => {
+        if (item && item.kode) {
+          const k = item.kode.toUpperCase()
+          map.set(k, { ...(map.get(k) || {}), ...item })
+        }
+      })
+      const updated = Array.from(map.values())
+      setMemoryStore(updated)
+      return NextResponse.json({ success: true, count: payload.length, total: updated.length, data: updated })
+    }
+
+    const newItem: InventoryItem = payload
     if (!newItem.kode) {
       return NextResponse.json({ error: "Kode aset wajib diisi" }, { status: 400 })
     }
-    const current = getMemoryStore()
     const index = current.findIndex((i) => i.kode.toUpperCase() === newItem.kode.toUpperCase())
     if (index >= 0) {
       current[index] = { ...current[index], ...newItem }
