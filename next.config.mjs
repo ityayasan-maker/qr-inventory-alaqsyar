@@ -9,15 +9,15 @@ const nextConfig = {
   async redirects() {
     return [
       {
-        source: '/a/:path*',
+        source: '/:path*',
         has: [
           {
             type: 'host',
             value: 'qr-aset-aqis.vercel.app',
           },
         ],
-        destination: 'https://inventaris.alaqsyar.sch.id/a/:path*',
-        permanent: false,
+        destination: 'https://inventaris.alaqsyar.sch.id/:path*',
+        permanent: true,
       },
     ]
   },

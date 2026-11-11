@@ -261,8 +261,9 @@ DirectoryIndex index.html index.php
   # Clean URL fallback untuk /qr
   RewriteRule ^qr/?$ qr/index.html [L]
 
-  # Fallback untuk route dinamis ke index.html
-  RewriteRule ^a/([^/]+)/?$ index.html [L]
+  # Universal Asset Viewer untuk scan QR (mendukung SEMUA kode aset baik yang lama maupun baru)
+  RewriteRule ^a/([^/]+)/?$ a/index.html?kode=$1 [L,QSA]
+  RewriteRule ^a/?$ a/index.html [L,QSA]
   RewriteRule ^ index.html [L]
 </IfModule>
 `;
@@ -276,23 +277,11 @@ const zipName = 'inventaris.zip';
 const zipPath = path.join(rootDir, zipName);
 const downloadsZipPath = path.join('C:\\Users\\ariel\\Downloads', zipName);
 const scratchZipPath = path.join(rootDir, '..', zipName);
+const makeZipPy = path.join(rootDir, 'scripts', 'make-zip.py');
 
 try {
-  if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
-  
-  // Menggunakan python zipfile agar path file rapi dan flat
-  const pyScript = `import os, zipfile, sys
-out_dir = sys.argv[1]
-zip_path = sys.argv[2]
-with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-    for root, dirs, files in os.walk(out_dir):
-        for f in files:
-            full_path = os.path.join(root, f)
-            rel_path = os.path.relpath(full_path, out_dir).replace('\\\\\\\\', '/')
-            zf.write(full_path, rel_path)
-`;
-  execSync(`python -c "${pyScript.replace(/\n/g, ' ')}" "${outDir}" "${zipPath}"`, { stdio: 'inherit' });
-  console.log('✓ ZIP berhasil dibuat (flat standard) di: ' + zipPath);
+  execSync(`python "${makeZipPy}" "${outDir}" "${zipPath}"`, { stdio: 'inherit' });
+  console.log('✓ ZIP berhasil dibuat di: ' + zipPath);
   
   try {
     if (fs.existsSync(zipPath)) {

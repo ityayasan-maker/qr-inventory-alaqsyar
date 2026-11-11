@@ -55,7 +55,8 @@ export function AssetDetailView({ initialItem, kode }: AssetDetailViewProps) {
 
     const stored = getStoredInventory()
     setAllItems(stored)
-    const found = stored.find((i) => i.kode === kode)
+    const normTarget = (kode || "").toUpperCase()
+    const found = stored.find((i) => i.kode.toUpperCase() === normTarget)
     if (found) {
       setItem(found)
       setRepairKondisi(found.kondisi || "Baik")
@@ -68,7 +69,7 @@ export function AssetDetailView({ initialItem, kode }: AssetDetailViewProps) {
         if (res.ok) {
           const list: InventoryItem[] = await res.json()
           setAllItems(list)
-          const liveFound = list.find((i) => i.kode === kode)
+          const liveFound = list.find((i) => i.kode.toUpperCase() === normTarget)
           if (liveFound) {
             setItem(liveFound)
             setRepairKondisi(liveFound.kondisi || "Baik")
