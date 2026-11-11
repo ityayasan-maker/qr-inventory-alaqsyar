@@ -92,6 +92,13 @@ if (\$_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
+// Auto-restore .htaccess jika terlewat saat ekstraksi ZIP Hostinger
+\$rootHtaccess = dirname(dirname(__DIR__)) . '/.htaccess';
+if (!file_exists(\$rootHtaccess)) {
+    \$autoHtaccess = "Options -Indexes\\nDirectoryIndex index.html index.php\\n<IfModule mod_rewrite.c>\\n  RewriteEngine On\\n  RewriteBase /\\n  RewriteRule ^api/inventory/?$ api/inventory/index.php [QSA,L]\\n  RewriteRule ^api/rooms/?$ api/rooms/index.php [QSA,L]\\n  RewriteCond %{REQUEST_FILENAME} -f\\n  RewriteRule ^ - [L]\\n  RewriteRule ^qr/?$ qr/index.html [L]\\n  RewriteRule ^a/([^/]+)/?$ /a/?kode=$1 [R=302,L,QSA]\\n  RewriteRule ^a/?$ a/index.html [L,QSA]\\n  RewriteRule ^ index.html [L]\\n</IfModule>\\n";
+    @file_put_contents(\$rootHtaccess, \$autoHtaccess);
+}
+
 \$dataFile = __DIR__ . '/inventory.json';
 
 if (!file_exists(\$dataFile)) {
@@ -315,7 +322,8 @@ DirectoryIndex index.html index.php
 `;
 
 fs.writeFileSync(path.join(outDir, '.htaccess'), htaccessContent, 'utf8');
-console.log('✓ .htaccess Hostinger dibuat');
+fs.writeFileSync(path.join(outDir, 'htaccess.txt'), htaccessContent, 'utf8');
+console.log('✓ .htaccess & htaccess.txt Hostinger dibuat');
 
 // 6. Buat file arsip ZIP untuk Hostinger dengan Python zipfile (flat format untuk ekstrak ke public_html/inventaris)
 console.log('✓ Mempersiapkan arsip ZIP Hostinger...');
