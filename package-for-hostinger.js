@@ -277,6 +277,20 @@ console.log('✓ PHP handler untuk /api/rooms dibuat');
 const htaccessContent = `Options -Indexes
 DirectoryIndex index.html index.php
 
+<IfModule mod_headers.c>
+  # Cegah browser menyimpan cache file HTML agar update versi terbaru langsung aktif
+  <FilesMatch "\\.(html|php)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+
+  # Cache asset statis Next.js dengan aman
+  <FilesMatch "\\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
@@ -285,16 +299,16 @@ DirectoryIndex index.html index.php
   RewriteRule ^api/inventory/?$ api/inventory/index.php [QSA,L]
   RewriteRule ^api/rooms/?$ api/rooms/index.php [QSA,L]
 
-  # Existing files and dirs (melayani index.html, /qr/, /a/[kode]/, /_next/, dsb.)
-  RewriteCond %{REQUEST_FILENAME} -f [OR]
-  RewriteCond %{REQUEST_FILENAME} -d
+  # Existing files and dirs (melayani static assets, images, /_next/, dsb.)
+  RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^ - [L]
 
   # Clean URL fallback untuk /qr
   RewriteRule ^qr/?$ qr/index.html [L]
 
-  # Universal Asset Viewer untuk scan QR (mendukung SEMUA kode aset baik yang lama maupun baru)
-  RewriteRule ^a/([^/]+)/?$ a/index.html?kode=$1 [L,QSA]
+  # Universal Asset Viewer untuk scan QR (mendukung SEMUA kode aset baik PC maupun Monitor baru/lama)
+  # Redirect browser secara bersih ke /a/?kode=$1 agar Next.js menghidrasi route /a tanpa mismatch
+  RewriteRule ^a/([^/]+)/?$ /a/?kode=$1 [R=302,L,QSA]
   RewriteRule ^a/?$ a/index.html [L,QSA]
   RewriteRule ^ index.html [L]
 </IfModule>

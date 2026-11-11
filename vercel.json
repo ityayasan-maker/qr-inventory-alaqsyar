@@ -1,6 +1,11 @@
 {
   "redirects": [
     {
+      "source": "/a/:path*",
+      "destination": "https://inventaris.alaqsyar.sch.id/a/?kode=:path*",
+      "permanent": true
+    },
+    {
       "source": "/(.*)",
       "destination": "https://inventaris.alaqsyar.sch.id/$1",
       "permanent": true

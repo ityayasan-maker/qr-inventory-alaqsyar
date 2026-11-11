@@ -54,8 +54,8 @@ type LabelSize = keyof typeof LABELS
 export const OFFICIAL_DOMAIN = "https://inventaris.alaqsyar.sch.id"
 
 function assetUrl(kode: string) {
-  // Selalu prioritaskan domain resmi inventaris.alaqsyar.sch.id agar QR fisik valid
-  return `${OFFICIAL_DOMAIN}/a/${encodeURIComponent(kode)}`
+  // Selalu prioritaskan domain resmi inventaris.alaqsyar.sch.id dengan query param agar langsung terhidrasi sempurna tanpa routing mismatch
+  return `${OFFICIAL_DOMAIN}/a/?kode=${encodeURIComponent(kode)}`
 }
 
 export function QrLabelTool() {

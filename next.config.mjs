@@ -9,6 +9,17 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/a/:path*',
+        has: [
+          {
+            type: 'host',
+            value: 'qr-aset-aqis.vercel.app',
+          },
+        ],
+        destination: 'https://inventaris.alaqsyar.sch.id/a/?kode=:path*',
+        permanent: true,
+      },
+      {
         source: '/:path*',
         has: [
           {
