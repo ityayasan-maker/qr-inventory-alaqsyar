@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import QRCode from "qrcode"
-import { Download, Printer, Search, QrCode, Check, Building2, Filter, Layers, CheckCircle2 } from "lucide-react"
+import { Download, Printer, Search, QrCode, Check, Building2, Filter, Layers, CheckCircle2, RefreshCw } from "lucide-react"
 import {
   inventory as defaultRawInventory,
   getStoredInventory,
@@ -73,6 +73,30 @@ export function QrLabelTool() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [size, setSize] = useState<LabelSize>("standarWithMeta")
   const [busy, setBusy] = useState(false)
+  const [syncToast, setSyncToast] = useState<string | null>(null)
+  const [isSyncing, setIsSyncing] = useState(false)
+
+  const handleSyncToServer = async () => {
+    setIsSyncing(true)
+    try {
+      const localList = getStoredInventory()
+      const res = await fetch("/api/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(localList),
+      })
+      if (res.ok) {
+        setSyncToast(`✅ Berhasil! ${localList.length} barang (termasuk semua Monitor) sudah tersimpan di server. Siap di-scan!`)
+      } else {
+        setSyncToast("⚠️ Gagal sinkronisasi. Pastikan zip sudah diekstrak di public_html/inventaris.")
+      }
+    } catch {
+      setSyncToast("⚠️ Gagal menghubungi server /api/inventory.")
+    } finally {
+      setIsSyncing(false)
+      setTimeout(() => setSyncToast(null), 5000)
+    }
+  }
 
   useEffect(() => {
     const inv = getStoredInventory()
@@ -83,15 +107,32 @@ export function QrLabelTool() {
 
     fetch("/api/inventory")
       .then((res) => (res.ok ? res.json() : null))
-      .then((serverList: InventoryItem[] | null) => {
-        if (Array.isArray(serverList) && serverList.length > 0) {
+      .then(async (serverList: InventoryItem[] | null) => {
+        if (Array.isArray(serverList)) {
           const localList = getStoredInventory()
+          const serverMap = new Map<string, InventoryItem>()
+          serverList.forEach((item) => serverMap.set(item.kode.toUpperCase(), item))
+          const missingOnServer = localList.filter((item) => !serverMap.has(item.kode.toUpperCase()))
+
           const map = new Map<string, InventoryItem>()
-          localList.forEach((item) => map.set(item.kode, item))
-          serverList.forEach((item) => map.set(item.kode, item))
+          serverList.forEach((item) => map.set(item.kode.toUpperCase(), item))
+          localList.forEach((item) => map.set(item.kode.toUpperCase(), item))
           const merged = Array.from(map.values())
           setItems(merged)
           saveStoredInventory(merged)
+
+          if (missingOnServer.length > 0) {
+            try {
+              await fetch("/api/inventory", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(missingOnServer),
+              })
+              console.log(`[QR Tool] Berhasil auto-sync ${missingOnServer.length} barang ke server.`)
+            } catch (e) {
+              console.warn("Gagal auto-sync batch dari QR tool:", e)
+            }
+          }
         }
       })
       .catch(() => {})
@@ -351,22 +392,40 @@ export function QrLabelTool() {
                 ))}
               </select>
             </label>
-            <button
-              type="button"
-              onClick={generatePdf}
-              disabled={selectedItems.length === 0 || busy}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-            >
-              {busy ? (
-                "Membuat Dokumen Label..."
-              ) : (
-                <>
-                  <Printer className="size-4" aria-hidden />
-                  Cetak / Simpan PDF ({selectedItems.length} Label)
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSyncToServer}
+                disabled={busy || isSyncing}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-blue-700 shadow-xs transition-colors hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
+                title="Kirim dan sinkronkan seluruh data QR & monitor ke server database"
+              >
+                <RefreshCw className={`size-4 ${isSyncing ? "animate-spin" : ""}`} />
+                {isSyncing ? "Menyinkronkan..." : "Sync ke Server"}
+              </button>
+
+              <button
+                type="button"
+                onClick={generatePdf}
+                disabled={selectedItems.length === 0 || busy}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              >
+                {busy ? (
+                  "Membuat Dokumen Label..."
+                ) : (
+                  <>
+                    <Printer className="size-4" aria-hidden />
+                    Cetak / Simpan PDF ({selectedItems.length} Label)
+                  </>
+                )}
+              </button>
+            </div>
           </div>
+          {syncToast && (
+            <div className="rounded-lg bg-blue-50 border border-blue-200 p-2.5 text-xs font-semibold text-blue-800 text-center animate-fade-in">
+              {syncToast}
+            </div>
+          )}
         </div>
       </div>
 

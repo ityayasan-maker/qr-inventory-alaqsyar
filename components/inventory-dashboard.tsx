@@ -127,11 +127,14 @@ export function InventoryDashboard() {
         // Otomatis unggah barang lokal baru ke server agar langsung bisa di-scan dari HP
         if (missingOnServer.length > 0) {
           try {
-            await fetch("/api/inventory", {
+            const resSync = await fetch("/api/inventory", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(missingOnServer),
             })
+            if (resSync.ok) {
+              showToast(`✅ Sinkronisasi Otomatis: ${missingOnServer.length} barang baru (termasuk Monitor) berhasil tersimpan ke server!`)
+            }
           } catch (e) {
             console.warn("Gagal auto-sync batch ke server:", e)
           }
@@ -390,6 +393,29 @@ export function InventoryDashboard() {
     showToast(`Data ${filtered.length} barang berhasil diekspor ke Excel`)
   }
 
+  const [isSyncing, setIsSyncing] = useState(false)
+
+  const handleManualSyncServer = async () => {
+    setIsSyncing(true)
+    try {
+      const localList = getStoredInventory()
+      const res = await fetch("/api/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(localList),
+      })
+      if (res.ok) {
+        showToast(`✅ Sinkronisasi Berhasil: Seluruh ${localList.length} barang (termasuk semua Monitor) sudah tersimpan di server!`)
+      } else {
+        showToast("⚠️ Gagal sinkronisasi. Pastikan folder inventaris di Hostinger sudah diekstrak.")
+      }
+    } catch (e) {
+      showToast("⚠️ Gagal menghubungi server /api/inventory.")
+    } finally {
+      setIsSyncing(false)
+    }
+  }
+
   const handleResetData = () => {
     requireSuperAdmin(() => {
       if (confirm("Reset data ke versi default 205 unit awal? Perubahan lokal akan dikembalikan.")) {
@@ -582,6 +608,17 @@ export function InventoryDashboard() {
           >
             <Download className="size-3.5" />
             <span>Ekspor</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleManualSyncServer}
+            disabled={isSyncing}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition-all hover:bg-blue-100 shadow-sm"
+            title="Kirim dan sinkronkan semua data inventaris lokal ke database server"
+          >
+            <RefreshCw className={`size-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+            <span>{isSyncing ? "Menyinkron..." : "Sync Server"}</span>
           </button>
 
           <button
