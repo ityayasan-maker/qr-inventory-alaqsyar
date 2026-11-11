@@ -246,22 +246,18 @@ export function QrLabelTool() {
             return `<div class="label compact">
                 <img class="qr" src="${qr}" alt="QR ${escapeHtml(item.kode)}" />
                 <div class="kode">${escapeHtml(item.kode)}</div>
-                ${isMonitor && item.noPc ? `<div class="pc-badge">PC: ${escapeHtml(item.noPc)}</div>` : ""}
               </div>`
           }
+
+          const hasValidName = item.namaPc && item.namaPc.trim() !== "" && item.namaPc.trim().toLowerCase() !== "tanpa nama"
 
           return `<div class="label">
               <img class="qr" src="${qr}" alt="QR ${escapeHtml(item.kode)}" />
               <div class="meta">
                 <div class="org">SMK AL-AQSYAR</div>
                 <div class="kode">${escapeHtml(item.kode)}</div>
-                <div class="nama">${escapeHtml(item.namaPc || "Tanpa Nama")}</div>
+                ${hasValidName ? `<div class="nama">${escapeHtml(item.namaPc)}</div>` : ""}
                 <div class="lokasi">📍 ${escapeHtml(item.lokasi || item.jurusan)}</div>
-                ${
-                  isMonitor
-                    ? `<div class="no-pc-tag">🖥️ No PC: <strong>${escapeHtml(item.noPc || "Cadangan/Stok")}</strong></div>`
-                    : ""
-                }
               </div>
             </div>`
         })
@@ -594,13 +590,10 @@ function QrCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-mono text-xs font-bold text-purple-700">{item.kode}</p>
-          <p className="truncate text-xs font-bold text-slate-800">{item.namaPc || "Tanpa Nama"}</p>
-          <p className="truncate text-[11px] text-slate-500">{item.lokasi || item.jurusan}</p>
-          {isMonitor && (
-            <p className="mt-1 inline-block rounded bg-purple-50 border border-purple-200 px-1.5 py-0.5 text-[10px] font-bold text-purple-800 truncate">
-              🖥️ No PC: {item.noPc || "(Cadangan)"}
-            </p>
+          {item.namaPc && item.namaPc.trim().toLowerCase() !== "tanpa nama" && (
+            <p className="truncate text-xs font-bold text-slate-800">{item.namaPc}</p>
           )}
+          <p className="truncate text-[11px] text-slate-500">{item.lokasi || item.jurusan}</p>
         </div>
         <button
           type="button"
