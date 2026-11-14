@@ -24,6 +24,7 @@ import {
 import {
   generateNextCode,
   getItemType,
+  kondisiStatus,
   type InventoryItem,
   type ItemType,
   type RepairLog,

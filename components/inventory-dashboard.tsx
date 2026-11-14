@@ -771,7 +771,7 @@ export function InventoryDashboard() {
                     </button>
                     <select
                       value={itemTypeTab}
-                      onChange={(e) => setItemTypeTab(e.target.value as ItemTypeTab)}
+                      onChange={(e) => setItemTypeTab(e.target.value as "all" | ItemType)}
                       className={`w-full rounded border py-1 px-1.5 text-[11px] font-medium outline-none transition-colors ${
                         itemTypeTab !== "all"
                           ? "border-purple-500 bg-purple-50 text-purple-900 font-bold"
