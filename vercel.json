@@ -1,4 +1,10 @@
 {
+  "crons": [
+    {
+      "path": "/api/cron/sync",
+      "schedule": "0 21 * * *"
+    }
+  ],
   "redirects": [
     {
       "source": "/a/:path*",
@@ -6,7 +12,7 @@
       "permanent": true
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "https://inventaris.alaqsyar.sch.id/$1",
       "permanent": true
     }

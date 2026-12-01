@@ -105,9 +105,110 @@ if (!file_exists(\$dataFile)) {
     @file_put_contents(\$dataFile, json_encode([]));
 }
 
+function mergeRepairLogs(\$logsA, \$logsB) {
+    \$map = [];
+    foreach ([\$logsA, \$logsB] as \$list) {
+        if (!is_array(\$list)) continue;
+        foreach (\$list as \$log) {
+            if (!is_array(\$log)) continue;
+            \$key = isset(\$log['id']) && \$log['id'] !== ''
+                ? \$log['id']
+                : ((isset(\$log['tanggal']) ? \$log['tanggal'] : '') . '-' . (isset(\$log['keterangan']) ? \$log['keterangan'] : ''));
+            if (!isset(\$map[\$key])) {
+                \$map[\$key] = \$log;
+            }
+        }
+    }
+    \$res = array_values(\$map);
+    usort(\$res, function(\$a, \$b) {
+        \$tA = isset(\$a['tanggal']) ? \$a['tanggal'] : '';
+        \$tB = isset(\$b['tanggal']) ? \$b['tanggal'] : '';
+        if (\$tA !== \$tB) return strcmp(\$tB, \$tA);
+        \$iA = isset(\$a['id']) ? \$a['id'] : '';
+        \$iB = isset(\$b['id']) ? \$b['id'] : '';
+        return strcmp(\$iB, \$iA);
+    });
+    return \$res;
+}
+
+function mergeInventoryItem(\$existing, \$incoming) {
+    \$logsA = isset(\$existing['repairLogs']) ? \$existing['repairLogs'] : [];
+    \$logsB = isset(\$incoming['repairLogs']) ? \$incoming['repairLogs'] : [];
+    \$merged = array_merge(\$existing, \$incoming);
+    \$merged['repairLogs'] = mergeRepairLogs(\$logsA, \$logsB);
+    return \$merged;
+}
+
+function httpRequestJson(\$url, \$method = 'GET', \$bodyData = null) {
+    if (function_exists('curl_init')) {
+        \$ch = curl_init(\$url);
+        curl_setopt(\$ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt(\$ch, CURLOPT_TIMEOUT, 20);
+        curl_setopt(\$ch, CURLOPT_FOLLOWLOCATION, true);
+        if (\$method === 'POST') {
+            curl_setopt(\$ch, CURLOPT_POST, true);
+            curl_setopt(\$ch, CURLOPT_POSTFIELDS, json_encode(\$bodyData));
+            curl_setopt(\$ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        }
+        \$resp = curl_exec(\$ch);
+        \$code = curl_getinfo(\$ch, CURLINFO_HTTP_CODE);
+        curl_close(\$ch);
+        return ['ok' => (\$code >= 200 && \$code < 300), 'body' => \$resp];
+    }
+    \$opts = ['http' => ['method' => \$method, 'timeout' => 20, 'ignore_errors' => true]];
+    if (\$method === 'POST') {
+        \$opts['http']['header'] = "Content-Type: application/json\r\n";
+        \$opts['http']['content'] = json_encode(\$bodyData);
+    }
+    \$ctx = stream_context_create(\$opts);
+    \$resp = @file_get_contents(\$url, false, \$ctx);
+    return ['ok' => (\$resp !== false), 'body' => \$resp];
+}
+
 \$method = \$_SERVER['REQUEST_METHOD'];
 
 if (\$method === 'GET') {
+    if (isset(\$_GET['action']) && \$_GET['action'] === 'sync') {
+        \$vercelUrl = 'https://qr-aset-aqis.vercel.app/api/inventory';
+        \$content = file_exists(\$dataFile) ? file_get_contents(\$dataFile) : '[]';
+        \$localItems = json_decode(\$content, true);
+        if (!is_array(\$localItems)) \$localItems = [];
+
+        \$remoteRes = httpRequestJson(\$vercelUrl, 'GET');
+        \$remoteItems = [];
+        \$vercelFetched = false;
+        if (\$remoteRes['ok'] && \$remoteRes['body']) {
+            \$decoded = json_decode(\$remoteRes['body'], true);
+            if (is_array(\$decoded)) {
+                \$remoteItems = \$decoded;
+                \$vercelFetched = true;
+            }
+        }
+
+        \$map = [];
+        foreach (\$localItems as \$it) {
+            if (isset(\$it['kode'])) \$map[strtoupper(trim(\$it['kode']))] = \$it;
+        }
+        foreach (\$remoteItems as \$remIt) {
+            if (isset(\$remIt['kode'])) {
+                \$k = strtoupper(trim(\$remIt['kode']));
+                \$map[\$k] = isset(\$map[\$k]) ? mergeInventoryItem(\$map[\$k], \$remIt) : \$remIt;
+            }
+        }
+        \$merged = array_values(\$map);
+        @file_put_contents(\$dataFile, json_encode(\$merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        \$pushRes = httpRequestJson(\$vercelUrl, 'POST', \$merged);
+        echo json_encode([
+            'success' => true,
+            'syncedAt' => date('c'),
+            'vercelFetched' => \$vercelFetched,
+            'vercelPushed' => \$pushRes['ok'],
+            'total' => count(\$merged)
+        ]);
+        exit;
+    }
+
     \$content = file_exists(\$dataFile) ? file_get_contents(\$dataFile) : '[]';
     echo \$content ? \$content : '[]';
     exit;
@@ -141,7 +242,7 @@ if (\$method === 'POST' || \$method === 'PUT') {
             if (isset(\$newIt['kode'])) {
                 \$k = strtoupper(trim(\$newIt['kode']));
                 if (isset(\$map[\$k])) {
-                    \$map[\$k] = array_merge(\$map[\$k], \$newIt);
+                    \$map[\$k] = mergeInventoryItem(\$map[\$k], \$newIt);
                 } else {
                     \$map[\$k] = \$newIt;
                 }
@@ -171,7 +272,7 @@ if (\$method === 'POST' || \$method === 'PUT') {
     }
 
     if (\$idxFound >= 0) {
-        \$items[\$idxFound] = array_merge(\$items[\$idxFound], \$newItem);
+        \$items[\$idxFound] = mergeInventoryItem(\$items[\$idxFound], \$newItem);
     } else {
         array_unshift(\$items, \$newItem);
     }

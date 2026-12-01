@@ -1,5 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { IdleTimeoutGuard } from '@/components/idle-timeout-guard'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default function RootLayout({
     <html lang="id">
       <body className="antialiased">
         {children}
+        <IdleTimeoutGuard />
         {process.env.VERCEL && <Analytics />}
       </body>
     </html>

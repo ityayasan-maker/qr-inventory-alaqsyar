@@ -20,7 +20,7 @@ const nextConfig = {
         permanent: true,
       },
       {
-        source: '/:path*',
+        source: '/((?!api/).*)',
         has: [
           {
             type: 'host',

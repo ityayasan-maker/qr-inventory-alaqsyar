@@ -15,6 +15,7 @@ import {
 } from "@/lib/inventory"
 import { getStoredCategories } from "@/lib/master-data"
 import { getStoredSession, loginAdmin, type UserSession } from "@/lib/auth"
+import { OFFICIAL_HOSTINGER_API, VERCEL_APP_API } from "@/lib/sync-utils"
 
 interface AssetDetailViewProps {
   initialItem: InventoryItem | null
@@ -128,19 +129,33 @@ export function AssetDetailView({ initialItem, kode }: AssetDetailViewProps) {
 
     // Save to local storage
     const allStored = getStoredInventory()
-    const updatedAll = allStored.map((i) => (i.kode === kode ? updatedItem : i))
+    const normKode = (kode || "").toUpperCase()
+    const existsInStored = allStored.some((i) => i.kode.toUpperCase() === normKode)
+    const updatedAll = existsInStored
+      ? allStored.map((i) => (i.kode.toUpperCase() === normKode ? updatedItem : i))
+      : [updatedItem, ...allStored]
     saveStoredInventory(updatedAll)
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("inventory_updated"))
     }
 
-    // Sync API
+    // Sync API (lokal origin + mirror antar domain Vercel <-> Hostinger)
     try {
       await fetch("/api/inventory", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedItem),
       })
+
+      if (typeof window !== "undefined") {
+        const host = window.location.hostname
+        const mirrorUrl = host.includes("alaqsyar.sch.id") ? VERCEL_APP_API : OFFICIAL_HOSTINGER_API
+        fetch(mirrorUrl, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updatedItem),
+        }).catch(() => {})
+      }
     } catch (err) {
       console.warn("API repair log sync error:", err)
     }

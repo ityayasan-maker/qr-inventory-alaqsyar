@@ -57,6 +57,7 @@ import { RoomModal } from "@/components/room-modal"
 import { MasterDataModal } from "@/components/master-data-modal"
 import { ReportModal } from "@/components/report-modal"
 import { exportToExcel } from "@/lib/excel-utils"
+import { mergeInventoryLists } from "@/lib/sync-utils"
 
 type SortField = "type" | "kode" | "kategori" | "jurusan" | "namaPc" | "spesifikasi" | "repairCount" | "lokasi" | "kondisi"
 type SortOrder = "asc" | "desc"
@@ -116,11 +117,8 @@ export function InventoryDashboard() {
         // Cek barang di laptop yang belum tersimpan di server
         const missingOnServer = localList.filter((item) => !serverMap.has(item.kode.toUpperCase()))
 
-        // Merge: gabungkan server + local
-        const map = new Map<string, InventoryItem>()
-        serverList.forEach((item) => map.set(item.kode.toUpperCase(), item))
-        localList.forEach((item) => map.set(item.kode.toUpperCase(), item))
-        const merged = Array.from(map.values())
+        // Merge: gabungkan server + local dengan mempertahankan seluruh repairLogs
+        const merged = mergeInventoryLists(serverList, localList)
         setItems(merged)
         saveStoredInventory(merged)
 
@@ -404,8 +402,24 @@ export function InventoryDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(localList),
       })
+
+      // Trigger sinkronisasi 2 arah antara Hostinger & Vercel
+      const isVercel = typeof window !== "undefined" && window.location.hostname.includes("vercel.app")
+      await fetch(isVercel ? "/api/cron/sync" : "/api/inventory?action=sync").catch(() => null)
+
+      // Ambil kembali data terbaru setelah merge 2 arah
+      const freshRes = await fetch("/api/inventory", { cache: "no-store" })
+      if (freshRes.ok) {
+        const freshList = await freshRes.json()
+        if (Array.isArray(freshList)) {
+          const merged = mergeInventoryLists(freshList, localList)
+          setItems(merged)
+          saveStoredInventory(merged)
+        }
+      }
+
       if (res.ok) {
-        showToast(`✅ Sinkronisasi Berhasil: Seluruh ${localList.length} barang (termasuk semua Monitor) sudah tersimpan di server!`)
+        showToast(`✅ Sinkronisasi Berhasil: Data lokal, Hostinger & Vercel sudah disatukan!`)
       } else {
         showToast("⚠️ Gagal sinkronisasi. Pastikan folder inventaris di Hostinger sudah diekstrak.")
       }
