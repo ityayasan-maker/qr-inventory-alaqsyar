@@ -254,7 +254,7 @@ export function QrLabelTool() {
           return `<div class="label">
               <img class="qr" src="${qr}" alt="QR ${escapeHtml(item.kode)}" />
               <div class="meta">
-                <div class="org">SMK AL-AQSYAR</div>
+                <div class="org">AL-AQSYAR</div>
                 <div class="kode">${escapeHtml(item.kode)}</div>
                 ${hasValidName ? `<div class="nama">${escapeHtml(item.namaPc)}</div>` : ""}
                 <div class="lokasi">📍 ${escapeHtml(item.lokasi || item.jurusan)}</div>

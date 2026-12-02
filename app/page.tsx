@@ -13,7 +13,7 @@ export default function Page() {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-              Inventaris Aset SMK Al-Aqsyar
+              Inventaris Aset Al-Aqsyar
             </h1>
             <p className="text-xs text-slate-500 font-medium">
               Sistem Manajemen Inventaris IT &amp; Non-IT Terintegrasi QR Code
@@ -35,7 +35,7 @@ export default function Page() {
 
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-6 text-center text-xs text-slate-500 sm:px-6">
-          &copy; {new Date().getFullYear()} Sistem Inventaris Aset &middot; Yayasan &amp; SMK Al-Aqsyar
+          &copy; {new Date().getFullYear()} Sistem Inventaris Aset &middot; Al-Aqsyar
         </div>
       </footer>
     </main>

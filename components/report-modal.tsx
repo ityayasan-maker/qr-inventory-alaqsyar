@@ -244,7 +244,7 @@ export function ReportModal({
                   YAYASAN PENDIDIKAN ISLAM AL-AQSYAR
                 </h1>
                 <h2 className="text-sm font-bold text-purple-800 uppercase">
-                  SMK AL-AQSYAR &bull; SISTEM MANAJEMEN ASET &amp; INVENTARIS
+                  INVENTARIS ASET AL-AQSYAR &bull; SISTEM MANAJEMEN ASET &amp; INVENTARIS
                 </h2>
                 <p className="text-[11px] text-slate-600">
                   Jl. Al-Aqsyar No. 01, Cileungsi, Kab. Bogor &bull; Email: it@alaqsyar.sch.id

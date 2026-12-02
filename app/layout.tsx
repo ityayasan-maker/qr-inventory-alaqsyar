@@ -4,8 +4,8 @@ import { IdleTimeoutGuard } from '@/components/idle-timeout-guard'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Inventaris Komputer & Aset Al-Aqsyar',
-  description: 'Dashboard inventaris unit komputer & aset SMK Al-Aqsyar terintegrasi QR Code.',
+  title: 'Inventaris Aset Al-Aqsyar',
+  description: 'Dashboard inventaris unit komputer & aset Al-Aqsyar terintegrasi QR Code.',
   icons: {
     icon: '/logo-alaqsyar.png',
     shortcut: '/logo-alaqsyar.png',

@@ -104,8 +104,8 @@ export function InventoryDashboard() {
   useEffect(() => {
     loadAllMaster()
 
-    // 2-Way Live Sync: Sinkronkan data server & unggah barang lokal (mis. monitor baru di laptop) agar HP bisa membacanya
-    fetch("/api/inventory")
+    // 2-Way Live Sync: Server adalah sumber utama; localStorage hanya mengirim barang baru / editan yang lebih baru
+    fetch("/api/inventory", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then(async (serverList: InventoryItem[] | null) => {
         if (!Array.isArray(serverList)) return
@@ -114,24 +114,28 @@ export function InventoryDashboard() {
         const serverMap = new Map<string, InventoryItem>()
         serverList.forEach((item) => serverMap.set(item.kode.toUpperCase(), item))
 
-        // Cek barang di laptop yang belum tersimpan di server
-        const missingOnServer = localList.filter((item) => !serverMap.has(item.kode.toUpperCase()))
+        // Cek barang di laptop/HP yang belum tersimpan di server ATAU editan lokal yang lebih baru (updatedAt lebih besar)
+        const newerOrMissingLocal = localList.filter((item) => {
+          const srv = serverMap.get(item.kode.toUpperCase())
+          if (!srv) return true
+          return (item.updatedAt || 0) > (srv.updatedAt || 0)
+        })
 
-        // Merge: gabungkan server + local dengan mempertahankan seluruh repairLogs
-        const merged = mergeInventoryLists(serverList, localList)
+        // Merge: Server MENANG jika timestamp sama / localStorage lama
+        const merged = mergeInventoryLists(serverList, localList, true)
         setItems(merged)
         saveStoredInventory(merged)
 
-        // Otomatis unggah barang lokal baru ke server agar langsung bisa di-scan dari HP
-        if (missingOnServer.length > 0) {
+        // Otomatis unggah hanya barang baru / editan lokal yang lebih baru ke server
+        if (newerOrMissingLocal.length > 0) {
           try {
             const resSync = await fetch("/api/inventory", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(missingOnServer),
+              body: JSON.stringify(newerOrMissingLocal),
             })
             if (resSync.ok) {
-              showToast(`✅ Sinkronisasi Otomatis: ${missingOnServer.length} barang baru (termasuk Monitor) berhasil tersimpan ke server!`)
+              showToast(`✅ Sinkronisasi Otomatis: ${newerOrMissingLocal.length} pembaruan data berhasil dikirim ke server!`)
             }
           } catch (e) {
             console.warn("Gagal auto-sync batch ke server:", e)
@@ -311,16 +315,17 @@ export function InventoryDashboard() {
 
   // CRUD Operations
   const handleSaveItem = async (itemToSave: InventoryItem) => {
-    const origKode = editingItem?.kode || itemToSave.kode
+    const stampedItem: InventoryItem = { ...itemToSave, updatedAt: Date.now() }
+    const origKode = editingItem?.kode || stampedItem.kode
     const isEdit = Boolean(editingItem) || items.some((i) => i.kode.toUpperCase() === origKode.toUpperCase())
     let updatedList: InventoryItem[]
 
     if (isEdit) {
       updatedList = items.map((i) =>
-        i.kode.toUpperCase() === origKode.toUpperCase() ? itemToSave : i
+        i.kode.toUpperCase() === origKode.toUpperCase() ? stampedItem : i
       )
     } else {
-      updatedList = [itemToSave, ...items]
+      updatedList = [stampedItem, ...items]
     }
 
     setItems(updatedList)
@@ -331,13 +336,13 @@ export function InventoryDashboard() {
       await fetch("/api/inventory", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(itemToSave),
+        body: JSON.stringify(stampedItem),
       })
     } catch (e) {
       console.warn("API sync skipped or offline:", e)
     }
 
-    showToast(isEdit ? `Barang ${itemToSave.kode} berhasil diperbarui` : `Barang ${itemToSave.kode} berhasil ditambahkan`)
+    showToast(isEdit ? `Barang ${stampedItem.kode} berhasil diperbarui` : `Barang ${stampedItem.kode} berhasil ditambahkan`)
   }
 
   const handleDeleteItem = async (itemToDelete: InventoryItem) => {
@@ -397,24 +402,33 @@ export function InventoryDashboard() {
     setIsSyncing(true)
     try {
       const localList = getStoredInventory()
+
+      // 1. Tarik data server terbaru dulu agar localStorage lama TIDAK menimpa server
+      const preRes = await fetch("/api/inventory", { cache: "no-store" })
+      const serverList: InventoryItem[] = preRes.ok ? await preRes.json() : []
+      const safeMerged = Array.isArray(serverList) && serverList.length > 0
+        ? mergeInventoryLists(serverList, localList, true)
+        : localList
+
+      // 2. Simpan hasil merge ke server
       const res = await fetch("/api/inventory", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(localList),
+        body: JSON.stringify(safeMerged),
       })
 
-      // Trigger sinkronisasi 2 arah antara Hostinger & Vercel
+      // 3. Trigger sinkronisasi 2 arah antara Hostinger & Vercel
       const isVercel = typeof window !== "undefined" && window.location.hostname.includes("vercel.app")
-      await fetch(isVercel ? "/api/cron/sync" : "/api/inventory?action=sync").catch(() => null)
+      await fetch(isVercel ? "/api/cron/sync" : "/api/inventory?action=sync", { cache: "no-store" }).catch(() => null)
 
-      // Ambil kembali data terbaru setelah merge 2 arah
+      // 4. Ambil kembali data final terbaru setelah merge 2 arah
       const freshRes = await fetch("/api/inventory", { cache: "no-store" })
       if (freshRes.ok) {
         const freshList = await freshRes.json()
         if (Array.isArray(freshList)) {
-          const merged = mergeInventoryLists(freshList, localList)
-          setItems(merged)
-          saveStoredInventory(merged)
+          const finalMerged = mergeInventoryLists(freshList, safeMerged, true)
+          setItems(finalMerged)
+          saveStoredInventory(finalMerged)
         }
       }
 

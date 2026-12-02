@@ -29,12 +29,14 @@ export function mergeRepairLogs(logsA?: RepairLog[], logsB?: RepairLog[]): Repai
 }
 
 /**
- * Menggabungkan dua daftar inventaris berdasarkan kode aset (case-insensitive)
- * dengan mempertahankan seluruh riwayat perbaikan dari kedua sisi.
+ * Menggabungkan dua daftar inventaris berdasarkan kode aset (case-insensitive).
+ * Menggunakan `updatedAt` agar data lama di localStorage browser lain TIDAK menimpa data terbaru di server,
+ * sambil tetap mempertahankan seluruh riwayat perbaikan dari kedua sisi.
  */
 export function mergeInventoryLists(
   baseList: InventoryItem[],
-  incomingList: InventoryItem[]
+  incomingList: InventoryItem[],
+  preferBaseWhenEqual = true
 ): InventoryItem[] {
   const map = new Map<string, InventoryItem>()
 
@@ -50,11 +52,20 @@ export function mergeInventoryLists(
     const existing = map.get(key)
     if (existing) {
       const mergedLogs = mergeRepairLogs(existing.repairLogs, incoming.repairLogs)
-      map.set(key, {
-        ...existing,
-        ...incoming,
-        repairLogs: mergedLogs,
-      })
+      const baseTime = existing.updatedAt || 0
+      const incomingTime = incoming.updatedAt || 0
+
+      // Jika preferBaseWhenEqual = true (mis. baseList adalah Server, incomingList adalah localStorage),
+      // maka Server MENANG kecuali localStorage memiliki timestamp updatedAt yang lebih baru.
+      const useIncoming = preferBaseWhenEqual
+        ? incomingTime > baseTime
+        : incomingTime >= baseTime
+
+      const winner = useIncoming
+        ? { ...existing, ...incoming, repairLogs: mergedLogs }
+        : { ...incoming, ...existing, repairLogs: mergedLogs }
+
+      map.set(key, winner)
     } else {
       map.set(key, incoming)
     }

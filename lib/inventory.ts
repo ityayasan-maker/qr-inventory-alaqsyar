@@ -79,6 +79,7 @@ export type InventoryItem = {
 
   // Repair History
   repairLogs?: RepairLog[]
+  updatedAt?: number
 }
 
 export const inventory: InventoryItem[] = raw as InventoryItem[]

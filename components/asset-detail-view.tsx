@@ -66,7 +66,7 @@ export function AssetDetailView({ initialItem, kode }: AssetDetailViewProps) {
     async function fetchLive() {
       setLoading(true)
       try {
-        const res = await fetch("/api/inventory")
+        const res = await fetch("/api/inventory", { cache: "no-store" })
         if (res.ok) {
           const list: InventoryItem[] = await res.json()
           setAllItems(list)
@@ -123,6 +123,7 @@ export function AssetDetailView({ initialItem, kode }: AssetDetailViewProps) {
       ...item,
       kondisi: repairKondisi,
       repairLogs: updatedLogs,
+      updatedAt: Date.now(),
     }
 
     setItem(updatedItem)
@@ -333,18 +334,18 @@ export function AssetDetailView({ initialItem, kode }: AssetDetailViewProps) {
       ) : (
         <div className="mb-4 text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-white px-3.5 py-1 text-xs font-bold text-purple-700 shadow-xs">
-            Kartu Inventaris Resmi SMK Al-Aqsyar
+            Kartu Inventaris Resmi Al-Aqsyar
           </span>
         </div>
       )}
 
-      {/* Header Logo SMK Al-Aqsyar */}
+      {/* Header Logo Al-Aqsyar */}
       <div className="mb-4 flex items-center justify-center gap-3">
         <div className="flex size-10 items-center justify-center rounded-xl bg-white p-1 border border-purple-100 shadow-sm overflow-hidden shrink-0">
           <img src="/logo-alaqsyar.png" alt="Logo Al-Aqsyar" className="size-full object-contain" />
         </div>
         <div>
-          <h2 className="text-sm font-bold text-slate-900 leading-tight">SMK AL-AQSYAR</h2>
+          <h2 className="text-sm font-bold text-slate-900 leading-tight">AL-AQSYAR</h2>
           <p className="text-[10px] text-slate-500 font-medium">Sistem Inventaris Aset Resmi</p>
         </div>
       </div>
