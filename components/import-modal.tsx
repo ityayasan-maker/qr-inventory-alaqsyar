@@ -1,8 +1,15 @@
 "use client"
 
 import React, { useState } from "react"
-import { Upload, Download, FileSpreadsheet, AlertCircle, CheckCircle2, X, Laptop, Armchair } from "lucide-react"
-import { parseExcelFile, downloadTemplateExcelIT, downloadTemplateExcelNonIT } from "@/lib/excel-utils"
+import { Upload, Download, FileSpreadsheet, AlertCircle, CheckCircle2, X, Laptop, Armchair, Wifi, Monitor } from "lucide-react"
+import {
+  parseExcelFile,
+  downloadTemplateExcelIT,
+  downloadTemplateExcelNonIT,
+  downloadTemplateExcelPC,
+  downloadTemplateExcelMonitor,
+  downloadTemplateExcelNetwork,
+} from "@/lib/excel-utils"
 import type { InventoryItem, ItemType } from "@/lib/inventory"
 
 interface ImportModalProps {
@@ -19,6 +26,7 @@ export function ImportModal({
   existingItems,
 }: ImportModalProps) {
   const [importType, setImportType] = useState<ItemType>("IT")
+  const [itTemplateKind, setItTemplateKind] = useState<"PC" | "MON" | "NET" | "ALL">("PC")
   const [file, setFile] = useState<File | null>(null)
   const [parsedRows, setParsedRows] = useState<InventoryItem[]>([])
   const [strategy, setStrategy] = useState<"merge" | "append">("merge")
@@ -124,23 +132,79 @@ export function ImportModal({
           </div>
 
           {/* Download Template Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-            <div>
-              <p className="text-sm font-semibold text-emerald-800">
-                Template Format Excel ({importType === "IT" ? "Barang IT" : "Barang Non-IT"})
-              </p>
-              <p className="text-xs text-emerald-700">
-                Unduh template resmi dengan struktur kolom {importType === "IT" ? "termasuk Keyboard & Mouse" : "spesifik HR / GA"}
-              </p>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-emerald-900">
+                  {importType === "IT" ? "Pilih Template Excel Sesuai Jenis Barang IT" : "Template Format Excel (Barang Non-IT)"}
+                </p>
+                <p className="text-xs text-emerald-700">
+                  {importType === "IT"
+                    ? itTemplateKind === "NET"
+                      ? "Kolom khusus Jaringan: SN, MAC Address, Tipe Router/Switch, Port LAN/WAN/SFP, Wi-Fi, IP, Firmware, Uplink"
+                      : itTemplateKind === "MON"
+                        ? "Kolom khusus Monitor: No PC Terhubung, SN, Ukuran Layar, Resolusi, Jenis Panel, Port Input, Kabel"
+                        : itTemplateKind === "PC"
+                          ? "Kolom khusus PC & Laptop: Prosesor, RAM, Storage, OS, Keyboard, Mouse, Monitor, Motherboard"
+                          : "Template gabungan semua kategori IT (PC, Monitor, Laptop)"
+                    : "Unduh template resmi dengan struktur kolom spesifik HR / GA"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (importType === "NON_IT") return downloadTemplateExcelNonIT()
+                  if (itTemplateKind === "NET") return downloadTemplateExcelNetwork()
+                  if (itTemplateKind === "MON") return downloadTemplateExcelMonitor()
+                  if (itTemplateKind === "PC") return downloadTemplateExcelPC()
+                  return downloadTemplateExcelIT()
+                }}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors cursor-pointer"
+              >
+                <Download className="size-4" />
+                <span>
+                  Unduh Template{" "}
+                  {importType === "NON_IT"
+                    ? "Non-IT"
+                    : itTemplateKind === "NET"
+                      ? "Perangkat Jaringan"
+                      : itTemplateKind === "MON"
+                        ? "Monitor"
+                        : itTemplateKind === "PC"
+                          ? "PC / Laptop"
+                          : "Gabungan IT"}
+                </span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={importType === "IT" ? downloadTemplateExcelIT : downloadTemplateExcelNonIT}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors"
-            >
-              <Download className="size-4" />
-              <span>Unduh Template {importType === "IT" ? "IT" : "Non-IT"}</span>
-            </button>
+
+            {importType === "IT" && (
+              <div className="flex flex-wrap gap-2 pt-1 border-t border-emerald-200/70">
+                {[
+                  { id: "PC", label: "PC / Laptop", icon: Laptop },
+                  { id: "MON", label: "Monitor", icon: Monitor },
+                  { id: "NET", label: "Perangkat Jaringan (Router / Switch)", icon: Wifi },
+                  { id: "ALL", label: "Gabungan IT", icon: FileSpreadsheet },
+                ].map((opt) => {
+                  const Icon = opt.icon
+                  const active = itTemplateKind === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setItTemplateKind(opt.id as "PC" | "MON" | "NET" | "ALL")}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                        active
+                          ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                          : "border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-100/70"
+                      }`}
+                    >
+                      <Icon className="size-3.5" />
+                      <span>{opt.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           {/* Upload Dropzone */}
